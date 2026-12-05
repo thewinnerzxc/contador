@@ -645,11 +645,11 @@ function updateRowFields(id, updates) {
 }
 
 // Helper edición
-function updateField(id, field, value) {
+function updateField(id, field, value, { force = false } = {}) {
   const r = rows.find(x => x.id === id);
   if (!r) return;
   const v = (field === 'whatsapp') ? digitsOnly(value) : value;
-  if (r[field] === v) return;
+  if (!force && r[field] === v) return;
   r[field] = v;
   recordEditDate(r);
   markLocalInteraction(); // <---
@@ -881,32 +881,30 @@ function render() {
   tbody.querySelectorAll('.editable').forEach(el => {
     el.addEventListener('focus', markLocalInteraction);
     el.addEventListener('input', markLocalInteraction);
-    let committing = false;
-    const commit = () => {
-      // Enter y la pérdida de foco pueden intentar guardar la misma edición.
-      if (committing) return;
-      committing = true;
+    let exitAction = 'blur';
+    el.addEventListener('blur', () => {
+      const action = exitAction;
+      exitAction = 'blur';
       const id = +el.dataset.id;
       const field = el.dataset.field;   // "comentario"
+      if (action === 'cancel') {
+        const row = rows.find(r => r.id === id);
+        if (row) el.innerHTML = formatCommentHTML(row.comentario);
+        return;
+      }
       let val = (el.textContent || '').trim();
 
       // Limpiar barras/pipes y espacios adicionales sobrantes al inicio o al final
       val = val.replace(/^[\s|]+|[\s|]+$/g, '').trim();
 
-      try {
-        updateField(id, field, val);
-      } finally {
-        // Si no hubo cambios, la celda sigue montada y se puede volver a editar.
-        committing = false;
-      }
-    };
-    el.addEventListener('blur', commit);
+      updateField(id, field, val, { force: action === 'confirm' });
+    });
     el.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        commit();
-        el.blur();
-      }
+      if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      exitAction = e.key === 'Enter' ? 'confirm' : 'cancel';
+      el.blur();
     });
   });
 
