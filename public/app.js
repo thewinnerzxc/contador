@@ -893,7 +893,12 @@ function render() {
       // Limpiar barras/pipes y espacios adicionales sobrantes al inicio o al final
       val = val.replace(/^[\s|]+|[\s|]+$/g, '').trim();
 
-      updateField(id, field, val);
+      try {
+        updateField(id, field, val);
+      } finally {
+        // Si no hubo cambios, la celda sigue montada y se puede volver a editar.
+        committing = false;
+      }
     };
     el.addEventListener('blur', commit);
     el.addEventListener('keydown', e => {
