@@ -71,6 +71,7 @@ const PAIRS_PENDING = 'ms_pairs_pending_v1';
 let rows = [];
 let q = '';                  // filtro texto
 let filterState = 'all';     // all | pending
+let hideTodayPending = false;
 let sortDesc = true;         // por fecha desc
 
 // directorio pares (construido desde rows + importaciones)
@@ -501,7 +502,7 @@ function downloadExcel() {
 }
 
 // Filtrado + orden
-function getFilteredSorted() {
+function getFilteredSorted(today = ymdLima()) {
   const tokens = norm(q).split(/[^a-z0-9+@.]+/).filter(Boolean);
   let list = rows;
 
@@ -512,7 +513,9 @@ function getFilteredSorted() {
     });
   }
 
-  if (filterState === 'pending') list = list.filter(r => !r.estado);
+  if (filterState === 'pending') {
+    list = list.filter(r => !r.estado && (!hideTodayPending || r.fecha.slice(0, 10) !== today));
+  }
 
   return [...list].sort((a, b) => {
     const fa = String(a.fecha || '');
@@ -669,7 +672,8 @@ function updateField(id, field, value, { force = false } = {}) {
 
 // ================== Render (con Paginación) ==================
 function render() {
-  const list = getFilteredSorted();
+  const today = ymdLima();
+  const list = getFilteredSorted(today);
   const totalItems = list.length;
 
   // Calcular páginas
@@ -711,7 +715,7 @@ function render() {
     return `
       <tr data-id="${r.id}" class="${rowClass}">
         <td>${nDesc}</td>
-        <td><button type="button" class="date-history-btn" data-history="${r.id}" title="Ver historial de fechas" aria-label="Ver historial de fechas">${formatDateHTML(r.fecha)}</button></td>
+        <td><button type="button" class="date-history-btn${r.fecha.slice(0, 10) === today ? ' is-today' : ''}" data-history="${r.id}" title="Ver historial de fechas" aria-label="Ver historial de fechas">${formatDateHTML(r.fecha)}</button></td>
         <td>
           <select class="typeSel ${selClass}" data-id="${r.id}">
             <option value="2" ${kind === 2 ? 'selected' : ''}>W</option>
@@ -1338,13 +1342,18 @@ $('#toggleSidebar').addEventListener('click', () => {
 function updateFilterButtons() {
   document.querySelectorAll('.filter-btn').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.state === filterState));
+    if (button.dataset.state === 'pending') {
+      button.textContent = hideTodayPending ? 'Pendientes · sin hoy' : 'Pendientes';
+    }
   });
 }
 
 // Filtro por estado (persistente).
 document.querySelectorAll('.filter-btn').forEach(button => {
   button.addEventListener('click', () => {
-    filterState = button.dataset.state;
+    const nextState = button.dataset.state;
+    hideTodayPending = nextState === 'pending' && filterState === 'pending' && !hideTodayPending;
+    filterState = nextState;
     try { localStorage.setItem(LS_FILTER, filterState); } catch { }
     updateFilterButtons();
     currentPage = 1; // reset page on filter change

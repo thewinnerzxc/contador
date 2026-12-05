@@ -1298,6 +1298,12 @@ dialog.delete-dialog {
 
 .date-history-btn { border: 0; background: transparent; color: var(--muted); font: inherit; text-align: left; padding: 0; cursor: pointer; }
 .date-history-btn:hover { color: var(--t1); }
+.date-history-btn.is-today {
+  background: #f59e0b;
+  color: #111827;
+  border-radius: 3px;
+  padding-inline: 4px;
+}
 .date-history-btn:focus-visible { outline: 2px solid var(--t1); outline-offset: 4px; }
 .date-history-dialog { width: min(460px, calc(100vw - 32px)); }
 #dateHistoryList { max-height: 45vh; overflow-y: auto; padding-left: 24px; }
